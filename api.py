@@ -23,7 +23,20 @@ def send_session_payload(payload: Dict[str, Any]) -> bool:
     data = json.dumps(payload).encode('utf-8')
     try:
         with urllib.request.urlopen(req, data=data, timeout=10) as response:
-            return response.status in (200, 201)
+            if response.status in (200, 201):
+                try:
+                    body = response.read().decode('utf-8')
+                    if body:
+                        res_data = json.loads(body)
+                        streak = res_data.get('currentStreakDays')
+                        today_mins = res_data.get('todayLoggedMinutes')
+                        if streak is not None:
+                            from aqt.utils import tooltip
+                            tooltip(f"Hinabi: Synced! Today: {today_mins}m • Streak: {streak} days 🔥", period=3500)
+                except Exception as ex:
+                    print(f"Hinabi feedback parse notice: {ex}")
+                return True
+            return False
     except urllib.error.URLError as e:
         print(f"Hinabi API error: {e}")
         if hasattr(e, 'read'):
