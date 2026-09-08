@@ -17,7 +17,8 @@ class Session:
     
     total_paused_seconds: int = 0
     current_afk_start_time: float = 0.0
-    language_name: str = ""
+    language_id: str = ""
+    material_id: Optional[str] = None
     
     @property
     def duration_seconds(self) -> int:
@@ -41,7 +42,7 @@ class Session:
             self.lapses += 1
 
     def to_payload(self, anki_version: str) -> dict:
-        return {
+        payload = {
             "tool": "ANKI",
             "mode": "ACTIVE",
             "subtype": "SRS_RECALL",
@@ -52,10 +53,13 @@ class Session:
             "totalReviews": self.total_reviews,
             "newCards": self.new_cards,
             "lapses": self.lapses,
+            "languageId": self.language_id,
             "metadata": {
                 "manualSession": self.is_manual,
                 "ankiVersion": anki_version,
-                "languageName": self.language_name,
                 "deckNames": list(self.decks)
             }
         }
+        if self.material_id:
+            payload["materialId"] = self.material_id
+        return payload

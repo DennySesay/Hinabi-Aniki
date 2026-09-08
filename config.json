@@ -8,8 +8,10 @@
         "Japanese::Speaking": "speaking"
     },
     "sessionTimeoutMinutes": 10,
-    "hinabiEndpoint": "https://api.hinabi.app/integrations/anki/session",
+    "hinabiEndpoint": "https://api.hinabi.app/api/v1/public/anki/sync",
     "apiKey": "",
+    "languageId": "",
+    "trackedDecks": {},
     "autoSync": false,
     "retroactiveSyncDate": null
 }

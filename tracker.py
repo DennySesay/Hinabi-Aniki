@@ -143,22 +143,28 @@ class Tracker:
         
         skill = self._get_skill(card, deck_name)
         
-        # Use explicit language hint from settings if available
-        # Find explicit configured language first
-        explicit_lang = tracked_decks.get(deck_name)
-        if not explicit_lang:
+        # Resolve explicit language ID from settings if available
+        explicit_lang_id = ""
+        deck_entry = tracked_decks.get(deck_name)
+        if not deck_entry:
             parts = deck_name.split('::')
             while parts:
                 partial_name = '::'.join(parts)
                 if partial_name in tracked_decks:
-                    explicit_lang = tracked_decks[partial_name]
+                    deck_entry = tracked_decks[partial_name]
                     break
                 parts.pop()
-                
-        language_name = explicit_lang or deck_name.split('::')[0]
-        
-        if not self.current_session.language_name:
-            self.current_session.language_name = language_name
+
+        if isinstance(deck_entry, dict):
+            explicit_lang_id = deck_entry.get("languageId", "")
+        elif isinstance(deck_entry, str):
+            explicit_lang_id = deck_entry
+
+        if not explicit_lang_id:
+            explicit_lang_id = config.get("languageId", "")
+
+        if not self.current_session.language_id and explicit_lang_id:
+            self.current_session.language_id = explicit_lang_id
         
         # card.reps == 1 indicates it was answered for the very first time
         is_new = card.reps == 1

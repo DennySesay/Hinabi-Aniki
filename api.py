@@ -55,8 +55,8 @@ def fetch_languages(endpoint_base: str, api_key: str) -> list:
         parsed = urlparse(endpoint_base)
         base_url = f"{parsed.scheme}://{parsed.netloc}"
         
-        # Determine the languages endpoint based on Hinabi's API structure (e.g., /integrations/anki/languages)
-        req_url = f"{base_url}/integrations/anki/languages"
+        # Determine the languages endpoint based on Hinabi's API structure (/api/v1/public/languages)
+        req_url = f"{base_url}/api/v1/public/languages"
         
         req = urllib.request.Request(req_url)
         req.add_header('X-API-Key', api_key)

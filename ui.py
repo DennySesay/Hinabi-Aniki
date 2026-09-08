@@ -218,7 +218,7 @@ class SettingsDialog(QDialog):
         # Endpoint
         layout.addWidget(QLabel("Hinabi API Endpoint:"))
         self.endpoint_input = QLineEdit()
-        self.endpoint_input.setText(self.config.get("hinabiEndpoint", "https://api.hinabi.app/integrations/anki/session"))
+        self.endpoint_input.setText(self.config.get("hinabiEndpoint", "https://api.hinabi.app/api/v1/public/anki/sync"))
         layout.addWidget(self.endpoint_input)
         
         # API Key
@@ -273,7 +273,10 @@ class SettingsDialog(QDialog):
             combo = QComboBox()
             if is_tracked:
                 saved_lang = tracked_decks[deck_name]
-                combo.addItem(saved_lang)
+                if isinstance(saved_lang, dict):
+                    combo.addItem(saved_lang.get("languageName", "Saved Language"), saved_lang.get("languageId"))
+                else:
+                    combo.addItem(str(saved_lang), str(saved_lang))
                 combo.setCurrentIndex(0)
             self.table.setCellWidget(i, 2, combo)
             self.combos.append((deck_name, combo, is_tracked))
@@ -299,21 +302,27 @@ class SettingsDialog(QDialog):
         
     def load_languages_async(self, endpoint: str, api_key: str):
         def on_success(languages):
-            self.available_languages = languages
-            lang_names = [lang.get('name', 'Unknown') for lang in languages]
+            self.available_languages = languages or []
+            tracked_decks = self.config.get("trackedDecks", {})
             
-            # Update all combos
+            # Update all combos with language name for display and language ID as data
             for deck_name, combo, is_tracked in self.combos:
-                current_text = combo.currentText()
+                current_id = combo.currentData()
                 combo.clear()
-                combo.addItems(lang_names)
-                if current_text:
-                    idx = combo.findText(current_text)
+                for lang in self.available_languages:
+                    combo.addItem(lang.get('name', 'Unknown'), lang.get('id'))
+                
+                if current_id:
+                    idx = combo.findData(current_id)
                     if idx >= 0:
                         combo.setCurrentIndex(idx)
-                    elif is_tracked:
-                        combo.addItem(current_text)
-                        combo.setCurrentIndex(combo.findText(current_text))
+                elif is_tracked:
+                    saved_val = tracked_decks.get(deck_name)
+                    saved_id = saved_val.get("languageId") if isinstance(saved_val, dict) else saved_val
+                    if saved_id:
+                        idx = combo.findData(saved_id)
+                        if idx >= 0:
+                            combo.setCurrentIndex(idx)
                         
         QueryOp(
             parent=self,
@@ -327,18 +336,29 @@ class SettingsDialog(QDialog):
         self.config["autoSync"] = self.auto_sync_cb.isChecked()
         self.config["sessionTimeoutMinutes"] = self.timeout_input.value()
         
-        # Save tracked decks
+        # Save tracked decks with languageId
         tracked_decks = {}
+        first_lang_id = ""
         for row in range(self.table.rowCount()):
             chk_item = self.table.item(row, 0)
             if chk_item and chk_item.checkState() == Qt.CheckState.Checked:
                 deck_name = self.table.item(row, 1).text()
                 combo = self.table.cellWidget(row, 2)
-                language = combo.currentText()
-                if language:
-                    tracked_decks[deck_name] = language
+                lang_id = combo.currentData()
+                lang_name = combo.currentText()
+                if lang_id:
+                    tracked_decks[deck_name] = {
+                        "languageId": lang_id,
+                        "languageName": lang_name
+                    }
+                    if not first_lang_id:
+                        first_lang_id = lang_id
                 
         self.config["trackedDecks"] = tracked_decks
+        if first_lang_id:
+            self.config["languageId"] = first_lang_id
+        elif self.available_languages:
+            self.config["languageId"] = self.available_languages[0].get("id", "")
         
         mw.addonManager.writeConfig(os.path.dirname(__file__), self.config)
         showInfo("Settings saved successfully!")
