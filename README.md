@@ -77,7 +77,7 @@ The sync payload contains only the following structure:
 To connect the add-on to your [Hinabi](https://hinabi.app) profile:
 
 1. Log into your [Hinabi Dashboard](https://hinabi.app).
-2. Go to **Settings** > **Integrations** > **Anki**.
+2. Go to **Resources** > **Integrations** > **Anki**.
 3. Generate a new API Token (prefixed with `hnb_anki_...`). Copy it to your clipboard.
 4. In Anki, select **Tools** > **Add-ons**.
 5. Select **Hinabi Aniki** from the list and click **Config** (or select **Tools** > **Hinabi Aniki Options...**).
