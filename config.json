@@ -12,6 +12,6 @@
     "apiKey": "",
     "languageId": "",
     "trackedDecks": {},
-    "autoSync": false,
+    "autoSync": true,
     "retroactiveSyncDate": null
 }

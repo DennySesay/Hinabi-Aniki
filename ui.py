@@ -3,18 +3,26 @@ from typing import Optional
 
 from aqt import mw, gui_hooks
 from aqt.qt import *
-from aqt.utils import showInfo
+from aqt.utils import showInfo, tooltip
 from aqt.operations import QueryOp
 
 
 from .tracker import tracker_instance
-from .api import send_session_payload, fetch_languages
+from .api import send_session_payload_with_feedback, fetch_languages
 from .session import Session
 
 import json
 import os
 
 addon_dir = os.path.dirname(__file__)
+
+def _show_sync_tooltip(feedback: Optional[dict]):
+    if not feedback:
+        return
+    streak = feedback.get('currentStreakDays')
+    today_mins = feedback.get('todayLoggedMinutes')
+    if streak is not None:
+        tooltip(f"Hinabi: Synced! Today: {today_mins}m • Streak: {streak} days 🔥", period=3500)
 
 def get_anki_version() -> str:
     try:
@@ -141,13 +149,22 @@ class SessionPanel(QDockWidget):
         self.update_ui(None, force_clear=True)
         if session.total_reviews > 0 or session.duration_seconds > 60:
             config = mw.addonManager.getConfig(addon_dir) or {}
-            if config.get("autoSync", False):
+            if config.get("autoSync", True):
                 try:
                     payload = session.to_payload(get_anki_version())
+
+                    def on_auto_sync_complete(res):
+                        success, feedback = res
+                        if success:
+                            print("Hinabi Aniki: Auto-sync success")
+                            _show_sync_tooltip(feedback)
+                        else:
+                            print("Hinabi Aniki: Failed to auto-sync session")
+
                     QueryOp(
                         parent=mw,
-                        op=lambda col: send_session_payload(payload),
-                        success=lambda success: print("Hinabi Aniki: Auto-sync success" if success else "Hinabi Aniki: Failed to auto-sync session")
+                        op=lambda col: send_session_payload_with_feedback(payload),
+                        success=on_auto_sync_complete
                     ).run_in_background()
                 except Exception as e:
                     traceback.print_exc()
@@ -187,8 +204,10 @@ class SummaryDialog(QDialog):
         try:
             payload = self.session.to_payload(get_anki_version())
             
-            def on_complete(success):
+            def on_complete(res):
+                success, feedback = res
                 if success:
+                    _show_sync_tooltip(feedback)
                     showInfo("Session sent successfully!")
                     self.accept()
                 else:
@@ -196,7 +215,7 @@ class SummaryDialog(QDialog):
             
             QueryOp(
                 parent=self,
-                op=lambda col: send_session_payload(payload),
+                op=lambda col: send_session_payload_with_feedback(payload),
                 success=on_complete
             ).with_progress("Sending session to Hinabi...").run_in_background()
         except Exception as e:
@@ -230,7 +249,7 @@ class SettingsDialog(QDialog):
         
         # Auto Sync Checkbox
         self.auto_sync_cb = QCheckBox("Auto-sync sessions transparently in background")
-        self.auto_sync_cb.setChecked(self.config.get("autoSync", False))
+        self.auto_sync_cb.setChecked(self.config.get("autoSync", True))
         layout.addWidget(self.auto_sync_cb)
         
         # Session Timeout

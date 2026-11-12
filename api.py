@@ -2,18 +2,18 @@ import json
 import urllib.request
 import urllib.error
 from aqt import mw
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Tuple
 
 addon_dir = __name__.split('.')[0]
 
-def send_session_payload(payload: Dict[str, Any]) -> bool:
+def send_session_payload_with_feedback(payload: Dict[str, Any]) -> Tuple[bool, Optional[Dict[str, Any]]]:
     config = mw.addonManager.getConfig(addon_dir) or {}
     endpoint = config.get("hinabiEndpoint")
     api_key = config.get("apiKey")
     
     if not endpoint or not api_key:
         print("Hinabi add-on: Missing endpoint or API key in config.")
-        return False
+        return False, None
         
     req = urllib.request.Request(endpoint)
     req.add_header('Content-Type', 'application/json')
@@ -24,24 +24,24 @@ def send_session_payload(payload: Dict[str, Any]) -> bool:
     try:
         with urllib.request.urlopen(req, data=data, timeout=10) as response:
             if response.status in (200, 201):
+                res_data = None
                 try:
                     body = response.read().decode('utf-8')
                     if body:
                         res_data = json.loads(body)
-                        streak = res_data.get('currentStreakDays')
-                        today_mins = res_data.get('todayLoggedMinutes')
-                        if streak is not None:
-                            from aqt.utils import tooltip
-                            tooltip(f"Hinabi: Synced! Today: {today_mins}m • Streak: {streak} days 🔥", period=3500)
                 except Exception as ex:
                     print(f"Hinabi feedback parse notice: {ex}")
-                return True
-            return False
+                return True, res_data
+            return False, None
     except urllib.error.URLError as e:
         print(f"Hinabi API error: {e}")
         if hasattr(e, 'read'):
             print(f"Hinabi API response body: {e.read().decode('utf-8', errors='replace')}")
-        return False
+        return False, None
+
+def send_session_payload(payload: Dict[str, Any]) -> bool:
+    success, _ = send_session_payload_with_feedback(payload)
+    return success
 
 def fetch_languages(endpoint_base: str, api_key: str) -> list:
     """Fetches the user's defined languages from the Hinabi backend."""

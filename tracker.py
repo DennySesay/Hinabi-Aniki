@@ -185,9 +185,13 @@ tracker_instance = Tracker()
 def on_state_change(state: str, old_state: str):
     if old_state == "review" and state != "review":
         if tracker_instance.current_session:
-            from aqt.utils import askUser
-            if askUser("You left the review screen. End the current Hinabi Aniki session?"):
+            config = mw.addonManager.getConfig(addon_dir) or {}
+            if config.get("autoSync", True):
                 tracker_instance.end_session()
+            else:
+                from aqt.utils import askUser
+                if askUser("You left the review screen. End the current Hinabi Aniki session?"):
+                    tracker_instance.end_session()
 
 def setup_tracker():
     gui_hooks.reviewer_did_answer_card.append(tracker_instance.on_review)

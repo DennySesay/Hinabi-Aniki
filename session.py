@@ -43,6 +43,7 @@ class Session:
 
     def to_payload(self, anki_version: str) -> dict:
         payload = {
+            "externalId": self.session_id,
             "tool": "ANKI",
             "mode": "ACTIVE",
             "subtype": "SRS_RECALL",

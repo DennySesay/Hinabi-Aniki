@@ -13,6 +13,31 @@ from .ui import get_anki_version
 
 addon_dir = os.path.dirname(__file__)
 
+def resolve_deck_language(deck_name: str, tracked_decks: dict, default_language_id: str = "") -> tuple[str, str]:
+    """Resolve (language_id, language_name) strings from trackedDecks config or parent deck hierarchy."""
+    deck_entry = tracked_decks.get(deck_name) if tracked_decks else None
+    if not deck_entry and tracked_decks:
+        parts = deck_name.split('::')
+        while parts:
+            partial_name = '::'.join(parts)
+            if partial_name in tracked_decks:
+                deck_entry = tracked_decks[partial_name]
+                break
+            parts.pop()
+
+    fallback_name = deck_name.split('::')[0] if deck_name else "Unknown"
+    if isinstance(deck_entry, dict):
+        lang_id = deck_entry.get("languageId") or default_language_id or ""
+        lang_name = deck_entry.get("languageName") or fallback_name
+    elif isinstance(deck_entry, str):
+        lang_id = deck_entry or default_language_id or ""
+        lang_name = fallback_name
+    else:
+        lang_id = default_language_id or ""
+        lang_name = fallback_name
+
+    return str(lang_id), str(lang_name)
+
 def run_retroactive_sync():
     config = mw.addonManager.getConfig(addon_dir) or {}
     last_sync = config.get("retroactiveSyncDate")
@@ -60,27 +85,21 @@ def run_retroactive_sync():
                         return None, None, None
                 
                 skill = tracker_instance._get_skill(card, deck)
-                
-                explicit_lang = tracked_decks.get(deck)
-                if not explicit_lang:
-                    parts = deck.split('::')
-                    while parts:
-                        partial_name = '::'.join(parts)
-                        if partial_name in tracked_decks:
-                            explicit_lang = tracked_decks[partial_name]
-                            break
-                        parts.pop()
-                
-                lang = explicit_lang or deck.split('::')[0]
+                lang_id, lang_name = resolve_deck_language(
+                    deck,
+                    tracked_decks,
+                    config.get("languageId", ""),
+                )
             except Exception:
                 if config.get("trackedDecks", {}):
-                    cache_skill[cid] = (None, None, None)
-                    return None, None, None
+                    cache_skill[cid] = (None, None, None, None)
+                    return None, None, None, None
                 skill = "vocabulary"
-                lang = "Unknown"
+                lang_id = str(config.get("languageId", "") or "")
+                lang_name = "Unknown"
                 deck = "Unknown"
-            cache_skill[cid] = (skill, lang, deck)
-            return skill, lang, deck
+            cache_skill[cid] = (skill, lang_id, lang_name, deck)
+            return skill, lang_id, lang_name, deck
 
         grouped = defaultdict(lambda: {
             "reviews": 0, "new": 0, "lapses": 0, 
@@ -93,11 +112,11 @@ def run_retroactive_sync():
             dt = datetime.fromtimestamp(log_id / 1000.0).astimezone()
             date_str = dt.strftime("%Y-%m-%d")
             
-            skill, lang, deck = get_skill_lang_deck(cid)
-            if not skill:
+            skill, lang_id, lang_name, deck = get_skill_lang_deck(cid)
+            if not skill or not lang_id:
                 continue
                 
-            key = (date_str, lang, deck)
+            key = (date_str, lang_id, lang_name, deck)
             
             g = grouped[key]
             g["reviews"] += 1
@@ -114,21 +133,23 @@ def run_retroactive_sync():
         latest_sync_time = 0
         
         for key, data in grouped.items():
-            date_str, lang, deck = key
+            date_str, lang_id, lang_name, deck = key
             dt_start = datetime.fromtimestamp(data["first_id"] / 1000.0).astimezone()
             dt_end = datetime.fromtimestamp(data["last_id"] / 1000.0).astimezone()
             
-            # We need to sanitize deck name to remove spaces to use it as an ID safely
+            # We need to sanitize IDs to remove spaces/colons safely
+            safe_lang = "".join([c if c.isalnum() or c == "-" else "_" for c in str(lang_id)])
             safe_deck = "".join([c if c.isalnum() else "_" for c in str(deck)])
             s = Session(
-                session_id=f"retro-{date_str}-{lang}-{safe_deck}",
+                session_id=f"retro-{date_str}-{safe_lang}-{safe_deck}",
                 started_at=dt_start,
                 ended_at=dt_end,
                 is_manual=False
             )
             s.skills_used = data["skills"]
             s.decks = {deck}
-            s.language_name = lang
+            s.language_id = lang_id
+            s.language_name = lang_name
             s.total_reviews = data["reviews"]
             s.new_cards = data["new"]
             s.lapses = data["lapses"]
