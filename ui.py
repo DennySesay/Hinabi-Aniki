@@ -350,8 +350,10 @@ class SettingsDialog(QDialog):
         ).run_in_background()
 
     def save_config(self):
+        prev_api_key = (self.config.get("apiKey") or "").strip()
+        new_api_key = self.api_key_input.text().strip()
         self.config["hinabiEndpoint"] = self.endpoint_input.text()
-        self.config["apiKey"] = self.api_key_input.text()
+        self.config["apiKey"] = new_api_key
         self.config["autoSync"] = self.auto_sync_cb.isChecked()
         self.config["sessionTimeoutMinutes"] = self.timeout_input.value()
         
@@ -380,11 +382,25 @@ class SettingsDialog(QDialog):
             self.config["languageId"] = self.available_languages[0].get("id", "")
         
         mw.addonManager.writeConfig(os.path.dirname(__file__), self.config)
-        showInfo("Settings saved successfully!")
         
         # Force refresh the UI panel so warnings can disappear immediately
         if panel_instance:
             panel_instance.update_ui()
+
+        if new_api_key and not prev_api_key and not self.config.get("retroactiveSyncDate"):
+            reply = QMessageBox.question(
+                self,
+                "Hinabi Aniki",
+                "Settings saved! Would you like to run Retroactive Sync now to import your past Anki review history into Hinabi?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                self.accept()
+                from .retroactive import run_retroactive_sync
+                run_retroactive_sync()
+                return
+        else:
+            showInfo("Settings saved successfully!")
             
         self.accept()
 
