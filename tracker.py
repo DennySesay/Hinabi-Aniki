@@ -73,7 +73,7 @@ class Tracker:
             for cb in self.on_session_updated_callbacks:
                 cb(self.current_session)
 
-    def _get_skill(self, card, deck_name: str) -> str:
+    def _get_skill(self, card, deck_name: str) -> Optional[str]:
         valid_skills = {"reading", "writing", "listening", "speaking", "grammar", "vocabulary"}
         
         # 1. Check card tags
@@ -104,7 +104,7 @@ class Tracker:
                 return mapping[partial_name]
             parts.pop()
             
-        return "vocabulary"
+        return None
 
     def on_review(self, reviewer, card, ease):
         config = mw.addonManager.getConfig(addon_dir) or {}
@@ -121,9 +121,10 @@ class Tracker:
         config = mw.addonManager.getConfig(addon_dir) or {}
         tracked_decks = config.get("trackedDecks", {})
         
-        # If trackedDecks is configured but this deck is NOT in it, ignore it.
-        # Fallback for old users who haven't set up trackedDecks: track everything.
-        if tracked_decks and deck_name not in tracked_decks:
+        # Require explicit trackedDecks configuration (Rule 9 / U2)
+        if not tracked_decks:
+            return
+        if deck_name not in tracked_decks:
             # Check if any parent deck is tracked
             parts = deck_name.split('::')
             is_tracked = False
@@ -186,7 +187,7 @@ def on_state_change(state: str, old_state: str):
     if old_state == "review" and state != "review":
         if tracker_instance.current_session:
             config = mw.addonManager.getConfig(addon_dir) or {}
-            if config.get("autoSync", True):
+            if config.get("autoSync", False):
                 tracker_instance.end_session()
             else:
                 from aqt.utils import askUser

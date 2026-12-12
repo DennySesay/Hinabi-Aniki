@@ -3,7 +3,7 @@
         "Japanese::Grammar": "grammar",
         "Japanese::Listening": "listening",
         "Japanese::Vocabulary": "vocabulary",
-        "Japanese::Kanji": "kanji",
+        "Japanese::Kanji": "reading",
         "Japanese::Reading": "reading",
         "Japanese::Speaking": "speaking"
     },
@@ -12,6 +12,6 @@
     "apiKey": "",
     "languageId": "",
     "trackedDecks": {},
-    "autoSync": true,
+    "autoSync": false,
     "retroactiveSyncDate": null
 }

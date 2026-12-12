@@ -32,8 +32,9 @@ class Session:
             
         return max(0, total - paused)
 
-    def add_review(self, skill: str, deck_name: str, is_new: bool, is_lapse: bool):
-        self.skills_used.add(skill)
+    def add_review(self, skill: Optional[str], deck_name: str, is_new: bool, is_lapse: bool):
+        if skill:
+            self.skills_used.add(skill)
         self.decks.add(deck_name)
         self.total_reviews += 1
         if is_new:

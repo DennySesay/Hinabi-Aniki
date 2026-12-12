@@ -149,7 +149,7 @@ class SessionPanel(QDockWidget):
         self.update_ui(None, force_clear=True)
         if session.total_reviews > 0 or session.duration_seconds > 60:
             config = mw.addonManager.getConfig(addon_dir) or {}
-            if config.get("autoSync", True):
+            if config.get("autoSync", False) and session.skills_used:
                 try:
                     payload = session.to_payload(get_anki_version())
 
@@ -183,11 +183,21 @@ class SummaryDialog(QDialog):
         self.setLayout(layout)
         
         duration_mins = session.duration_seconds // 60
-        info_text = f"📊 Session Summary\nDuration: {duration_mins} min\n\nSkills:\n"
-        for skill in sorted(session.skills_used):
-            info_text += f"• {skill.capitalize()}\n"
-            
-        layout.addWidget(QLabel(info_text))
+        info_text = f"📊 Session Summary\nDuration: {duration_mins} min\n"
+        self.skill_combo = None
+        if session.skills_used:
+            info_text += "\nSkills:\n"
+            for skill in sorted(session.skills_used):
+                info_text += f"• {skill.capitalize()}\n"
+            layout.addWidget(QLabel(info_text))
+        else:
+            info_text += "\nNo deck or card skill mapping matched. Select the primary skill studied:"
+            layout.addWidget(QLabel(info_text))
+            self.skill_combo = QComboBox()
+            self.skill_combo.addItem("Select skill...", "")
+            for sk in ["vocabulary", "reading", "listening", "speaking", "grammar", "writing"]:
+                self.skill_combo.addItem(sk.capitalize(), sk)
+            layout.addWidget(self.skill_combo)
         
         btn_layout = QHBoxLayout()
         send_btn = QPushButton("Send to Hinabi")
@@ -202,6 +212,12 @@ class SummaryDialog(QDialog):
         
     def send_data(self):
         try:
+            if not self.session.skills_used:
+                chosen = self.skill_combo.currentData() if self.skill_combo else ""
+                if not chosen:
+                    showInfo("Please select a skill before sending this session.")
+                    return
+                self.session.skills_used.add(chosen)
             payload = self.session.to_payload(get_anki_version())
             
             def on_complete(res):
@@ -248,8 +264,8 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.api_key_input)
         
         # Auto Sync Checkbox
-        self.auto_sync_cb = QCheckBox("Auto-sync sessions transparently in background")
-        self.auto_sync_cb.setChecked(self.config.get("autoSync", True))
+        self.auto_sync_cb = QCheckBox("Auto-sync sessions after review without confirmation")
+        self.auto_sync_cb.setChecked(self.config.get("autoSync", False))
         layout.addWidget(self.auto_sync_cb)
         
         # Session Timeout
@@ -376,10 +392,7 @@ class SettingsDialog(QDialog):
                         first_lang_id = lang_id
                 
         self.config["trackedDecks"] = tracked_decks
-        if first_lang_id:
-            self.config["languageId"] = first_lang_id
-        elif self.available_languages:
-            self.config["languageId"] = self.available_languages[0].get("id", "")
+        self.config["languageId"] = first_lang_id if first_lang_id else ""
         
         mw.addonManager.writeConfig(os.path.dirname(__file__), self.config)
         

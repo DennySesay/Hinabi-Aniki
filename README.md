@@ -5,7 +5,7 @@
 [![Platform Integration](https://img.shields.io/badge/Integration-Hinabi-orange.svg)](https://hinabi.app)
 
 > [!NOTE]
-> **Hinabi Aniki** is an open-source, privacy-first companion Anki add-on that silently tracks Spaced Repetition System (SRS) review volume and duration, securely sending this metadata via egress-only requests to the [Hinabi](https://hinabi.app) language learning platform to update user analytics without accessing flashcard contents or note data.
+> **Hinabi Aniki** is an open-source, privacy-first companion Anki add-on that tracks Spaced Repetition System (SRS) review volume and duration, securely sending session metadata via egress-only requests (with explicit confirmation by default, or optional auto-sync) to the [Hinabi](https://hinabi.app) language learning platform without accessing flashcard contents or note data.
 
 ---
 
@@ -49,8 +49,8 @@ The sync payload contains only the following structure:
 
 ## ✨ Features
 
-* **Silent Automated Sync:** Automatically batches and syncs your learning time and counts when you finish reviewing a deck.
-* **Skill Mapping:** Categorize your Anki decks into Hinabi's core language skills (`vocabulary`, `grammar`, `kanji`, `reading`, `listening`, `speaking`) using tags or deck names.
+* **Explicit Session Sync (Optional Auto-Sync):** Reviews active time and counts after your session and prompts for confirmation before syncing (auto-sync can be opted into from Options).
+* **Skill Mapping:** Categorize your Anki decks into Hinabi's core language skills (`vocabulary`, `grammar`, `reading`, `listening`, `speaking`, `writing`) using tags (`skill:...`) or explicit deck mappings.
 * **AFK Detection:** Automatically pauses the study timer when you focus away from the Anki application to ensure active time analytics remain precise.
 * **Retroactive Sync:** Features a historical sync utility that scans your Anki review history (`revlog`) to upload past study sessions, matching them against target dates.
 
@@ -61,11 +61,11 @@ The sync payload contains only the following structure:
 ### Option 1: AnkiWeb (Recommended)
 1. Open Anki.
 2. Go to **Tools** > **Add-ons** > **Get Add-ons...**
-3. Input the Hinabi Aniki Code: `[INSERT_ANKIWEB_CODE]`
+3. Input the Hinabi Aniki Code: `169626114`
 4. Click **OK** and restart Anki.
 
 ### Option 2: Manual GitHub Release
-1. Download the latest `.ankiaddon` package from the [Releases](https://github.com/yourusername/hinabi-aniki/releases) page.
+1. Download the latest `.ankiaddon` package from the [Releases](https://github.com/DennySesay/Hinabi-Aniki/releases) page.
 2. In Anki, go to **Tools** > **Add-ons**.
 3. Drag and drop the downloaded `.ankiaddon` file directly into the Add-ons dialog.
 4. Restart Anki.
@@ -78,13 +78,13 @@ To connect the add-on to your [Hinabi](https://hinabi.app) profile:
 
 1. Log into your [Hinabi Dashboard](https://hinabi.app).
 2. Go to **Resources** > **Integrations** > **Anki**.
-3. Generate a new API Token (prefixed with `hnb_anki_...`). Copy it to your clipboard.
+3. Generate a new API Token (prefixed with `hn_live_...`). Copy it to your clipboard.
 4. In Anki, select **Tools** > **Add-ons**.
 5. Select **Hinabi Aniki** from the list and click **Config** (or select **Tools** > **Hinabi Aniki Options...**).
 6. Fill in the options:
-   * **API Key:** Paste your `hnb_anki_...` token.
-   * **Endpoint:** Set to `https://api.hinabi.app/integrations/anki/session`.
-   * **Auto-Sync:** Enable this to sync review sessions transparently in the background.
+   * **API Key:** Paste your `hn_live_...` token.
+   * **Endpoint:** Set to `https://api.hinabi.app/api/v1/public/anki/sync`.
+   * **Auto-Sync:** Off by default so you confirm each session summary before sending; enable to auto-sync mapped decks after review.
    * **Tracked Decks:** Check the checkboxes next to the decks you wish to sync and map them to their respective target languages.
 
 ---
@@ -110,17 +110,17 @@ To run the add-on during development:
    * **Windows (PowerShell):**
      ```powershell
      cd $env:APPDATA\Anki2\addons21
-     git clone https://github.com/yourusername/hinabi-aniki.git hinabi_aniki
+     git clone https://github.com/DennySesay/Hinabi-Aniki.git hinabi_aniki
      ```
    * **macOS (Terminal):**
      ```bash
      cd ~/Library/Application\ Support/Anki2/addons21
-     git clone https://github.com/yourusername/hinabi-aniki.git hinabi_aniki
+     git clone https://github.com/DennySesay/Hinabi-Aniki.git hinabi_aniki
      ```
    * **Linux (Terminal):**
      ```bash
      cd ~/.local/share/Anki2/addons21
-     git clone https://github.com/yourusername/hinabi-aniki.git hinabi_aniki
+     git clone https://github.com/DennySesay/Hinabi-Aniki.git hinabi_aniki
      ```
 2. **Launch Anki in Debug Mode** to capture print logs and stream stdout/stderr:
    * **Windows:** Launch Anki from the command line/PowerShell, or run `anki` after installing via console.
